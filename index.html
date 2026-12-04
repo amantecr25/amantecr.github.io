@@ -125,6 +125,30 @@
     .delivery-notice.in-zone { background: #e8eedf; color: #2a4010; border: 0.5px solid rgba(42,64,16,0.3); }
     .delivery-notice.out-zone { background: #f5e8d0; color: #5a3500; border: 0.5px solid rgba(90,53,0,0.3); }
     .delivery-notice.far-zone { background: #f5e8d0; color: #5a3500; border: 0.5px solid rgba(90,53,0,0.3); }
+    .pickup-notice { display: none; margin: -0.5rem 0 1.25rem; }
+
+    /* FEATURED (seasonal) */
+    .featured-item { border: 1px solid rgba(127,40,52,0.35); border-radius: 6px; margin-bottom: 10px; background: #f9f8ed; overflow: hidden; }
+    .featured-img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; object-position: center bottom; display: block; cursor: zoom-in; }
+    .featured-body { padding: 14px 16px 16px; }
+    .featured-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+    .featured-name { font-family: 'field-gothic-no-36','field-gothic',sans-serif; font-size: 20px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.03em; color: #1e1e1e; line-height: 1.1; }
+    .featured-desc { font-size: 13px; color: rgba(30,30,30,0.6); margin-top: 4px; line-height: 1.5; }
+    .featured-price { font-size: 15px; font-weight: 500; color: #1e1e1e; margin-top: 6px; }
+    .featured-bottom { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; padding-top: 12px; border-top: 0.5px solid rgba(30,30,30,0.12); }
+    .stock-badge { font-family: 'field-gothic-no-36','field-gothic',sans-serif; font-size: 11px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; padding: 4px 10px; border-radius: 20px; white-space: nowrap; }
+    .stock-badge.limited { color: #7f2834; border: 0.5px solid rgba(127,40,52,0.4); }
+    .stock-badge.low { color: #f9f8ed; background: #7f2834; border: 0.5px solid #7f2834; animation: pulse 2s ease-in-out infinite; }
+    .stock-badge.out { color: rgba(30,30,30,0.5); background: #ede8e1; border: 0.5px solid rgba(30,30,30,0.12); }
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.72; } }
+    .qty-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+
+    /* COMING SOON CARD */
+    .soon-item { border: 0.5px dashed rgba(30,30,30,0.35); border-radius: 4px; margin-bottom: 8px; background: transparent; }
+    .soon-item .product-item-top { opacity: 0.75; }
+    .soon-tag { font-family: 'field-gothic-no-36','field-gothic',sans-serif; font-size: 10px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #7f2834; border: 0.5px solid rgba(127,40,52,0.4); padding: 3px 9px; border-radius: 20px; white-space: nowrap; flex-shrink: 0; }
+    .success-total { font-family: 'field-gothic-no-36','field-gothic',sans-serif; font-size: 22px; font-weight: 800; color: #1e1e1e; margin: -0.75rem 0 0.25rem; }
+    .success-total-note { font-size: 12px !important; margin-bottom: 0 !important; }
 
     /* BUTTONS */
     .submit-btn {
@@ -242,13 +266,14 @@
       <div class="delivery-toggle">
         <button class="delivery-btn active" onclick="setDeliveryMode('delivery')" id="btn-delivery">
           <span class="dt">Envío</span>
-          <span class="ds">Entrega a domicilio</span>
+          <span class="ds">Courier · desde ₡2.000</span>
         </button>
         <button class="delivery-btn" onclick="setDeliveryMode('pickup')" id="btn-pickup">
           <span class="dt">Recoger</span>
-          <span class="ds">Retiro en punto acordado</span>
+          <span class="ds">Gratis · Santa Ana, Uruca</span>
         </button>
       </div>
+      <div class="delivery-notice in-zone pickup-notice" id="f-pickup-notice">Retiro sin costo en Santa Ana (Uruca). Coordinamos el punto exacto por WhatsApp.</div>
 
       <div class="row2">
         <div class="field">
@@ -328,6 +353,8 @@
     <div class="success-mark">*</div>
     <h2>¡Pedido recibido!</h2>
     <p>Confirmamos el pedido por WhatsApp en breve.<br>Podés realizar el pago de una vez:</p>
+    <div class="success-total" id="s-total"></div>
+    <p class="success-total-note" id="s-total-note"></p>
     <div class="payment-info">
       <div class="payment-info-label">Información de pago</div>
       <div class="payment-info-row">
@@ -357,9 +384,17 @@ const CANTONES = {
   'Puntarenas':['Puntarenas','Esparza','Buenos Aires','Montes de Oro','Osa','Quepos','Golfito','Coto Brus','Parrita','Corredores','Garabito'],
   'Limón':['Limón','Pococí','Siquirres','Talamanca','Matina','Guácimo']
 };
-const IN_ZONE = ['Escazú','Santa Ana'];
-const NEAR_ZONE = ['San José','Desamparados','Curridabat','Montes de Oca','Goicoechea','Tibás','Moravia','Mora','Alajuelita'];
+// Courier delivery fee (paid upfront with the order). Other cantons: fee confirmed after the order.
+const DELIVERY_FEES = { 'Santa Ana': 2000, 'Escazú': 3000 };
 const CATALOG = [
+  {
+    category: 'Temporada',
+    items: [
+      // Seasonal box: stock is live from Firebase at stock/caja (set it from admin).
+      { id:'t1', name:'Caja de Temporada', desc:'Mix de galletas y treats de temporada por amante', price:18000,
+        image:'CajaTemporada.jpg', featured:true, stockKey:'caja', lowStockAt:10 },
+    ]
+  },
   {
     category: 'Focaccias',
     items: [
@@ -381,6 +416,8 @@ const CATALOG = [
       { id:'b1', name:'Granola Simple', desc:'350 gramos', price:6000, image:'Granola.jpg' },
       { id:'c', name:'Crackers', desc:'100 gramos', price:3000, image:'https://raw.githubusercontent.com/amantecr25/amantecr.github.io/7f40e0f12b8026452f790c69e987a27d7da7d881/cracker.png',
         flavors: ['Zaatar', 'Everything Season', 'Plain'] },
+      // Teaser card (not orderable). Change name/desc/image when ready; remove comingSoon to sell it.
+      { id:'b-soon', name:'Dips amante', desc:'Muy pronto en amante', comingSoon:true, image:'' },
     ]
   },
   {
@@ -398,6 +435,26 @@ const CATALOG = [
 let selections = {};
 let zoneStatus = 'unknown';
 let deliveryMode = 'delivery';
+let liveStock = {};   // { caja: 24, ... } from Firebase
+let stockLoaded = false;
+
+function stockFor(item) {
+  if (!item.stockKey) return Infinity;
+  const v = liveStock[item.stockKey];
+  return typeof v === 'number' ? v : 0;
+}
+function stockBadge(item) {
+  if (!stockLoaded) return '<span class="stock-badge limited">Edición limitada</span>';
+  const n = stockFor(item);
+  if (n <= 0) return '<span class="stock-badge out">Agotado</span>';
+  if (n <= (item.lowStockAt || 10)) return `<span class="stock-badge low">¡Queda${n===1?'':'n'} solo ${n} caja${n===1?'':'s'}!</span>`;
+  return '<span class="stock-badge limited">Edición limitada</span>';
+}
+function currentFee() {
+  if (deliveryMode !== 'delivery') return 0;
+  const canton = document.getElementById('f-canton').value;
+  return DELIVERY_FEES[canton] || 0;
+}
 
 function setDeliveryMode(mode) {
   deliveryMode = mode;
@@ -405,12 +462,13 @@ function setDeliveryMode(mode) {
   document.getElementById('btn-pickup').classList.toggle('active', mode==='pickup');
   const addrFields = document.getElementById('address-fields');
   addrFields.style.display = mode==='pickup' ? 'none' : 'block';
+  document.getElementById('f-pickup-notice').style.display = mode==='pickup' ? 'block' : 'none';
   if (mode==='pickup') {
     document.getElementById('f-notice').style.display='none';
-    document.getElementById('f-delivery-row').style.display='none';
     zoneStatus='pickup';
   } else {
     zoneStatus='unknown';
+    onCanton();
   }
   updateSummary();
 }
@@ -450,6 +508,46 @@ function renderProducts() {
       const imgSlot = item.image
         ? `<img src="${item.image}" class="product-img" alt="${item.name}" onclick="openLightbox('${item.image}')">`
         : `<div class="product-img-placeholder"><span>*</span></div>`;
+
+      if (item.featured) {
+        const key = selKey(item.id, null);
+        const qty = selections[key]?.qty || 0;
+        const n = stockFor(item);
+        const soldOut = stockLoaded && n <= 0;
+        wrap.className = 'featured-item';
+        wrap.innerHTML = `
+          ${item.image ? `<img src="${item.image}" class="featured-img" alt="${item.name}" onclick="openLightbox('${item.image}')">` : ''}
+          <div class="featured-body">
+            <div class="featured-name">${item.name}</div>
+            ${item.desc ? `<div class="featured-desc">${item.desc}</div>` : ''}
+            <div class="featured-price">₡${item.price.toLocaleString('es-CR')}</div>
+            <div class="featured-bottom">
+              <span id="sb_${item.id}">${stockBadge(item)}</span>
+              ${soldOut ? '' : `
+              <div class="qty-ctrl">
+                <button class="qty-btn" id="qm_${item.id}" onclick="chgItem('${item.id}', -1)" ${qty===0?'disabled':''}>−</button>
+                <span class="qty-val" id="qi_${item.id}">${qty}</span>
+                <button class="qty-btn" id="qp_${item.id}" onclick="chgItem('${item.id}', 1)" ${(!stockLoaded || qty>=n)?'disabled':''}>+</button>
+              </div>`}
+            </div>
+          </div>`;
+        c.appendChild(wrap);
+        return;
+      }
+      if (item.comingSoon) {
+        wrap.className = 'soon-item';
+        wrap.innerHTML = `
+          <div class="product-item-top">
+            ${imgSlot}
+            <div class="product-info-main">
+              <div class="pname">${item.name}</div>
+              ${item.desc ? `<div class="pdesc">${item.desc}</div>` : ''}
+            </div>
+            <span class="soon-tag">Próximamente</span>
+          </div>`;
+        c.appendChild(wrap);
+        return;
+      }
 
       if (item.flavors) {
         // One card, one − / + row per flavor (lets people mix flavors)
@@ -536,10 +634,14 @@ function chgItem(id, delta) {
   const item = CATALOG.flatMap(c=>c.items).find(p=>p.id===id);
   if (!item) return;
   const cur = selections[key]?.qty || 0;
-  const next = Math.max(0, cur + delta);
+  const cap = stockFor(item);
+  const next = Math.max(0, Math.min(cap, cur + delta));
   if (next === 0) delete selections[key];
-  else selections[key] = { name: item.name, price: item.price, qty: next };
+  else selections[key] = { name: item.name, price: item.price, qty: next, ...(item.stockKey ? { stockKey: item.stockKey } : {}) };
   document.getElementById('qi_'+id).textContent = next;
+  const m = document.getElementById('qm_'+id), p = document.getElementById('qp_'+id);
+  if (m) m.disabled = next === 0;
+  if (p) p.disabled = next >= cap;
   updateSummary();
 }
 
@@ -583,7 +685,23 @@ function updateSummary() {
   });
   if (!lines) lines = '<div class="summary-row"><span style="font-style:italic;opacity:0.5;">Ningún producto seleccionado aún</span></div>';
   document.getElementById('f-summary-lines').innerHTML = lines;
-  document.getElementById('f-total').textContent = '₡' + total.toLocaleString('es-CR') + (zoneStatus==='uber' ? ' + entrega' : '');
+  const drow = document.getElementById('f-delivery-row');
+  const canton = document.getElementById('f-canton').value;
+  const fee = currentFee();
+  if (deliveryMode === 'pickup') {
+    drow.style.display = 'flex';
+    drow.innerHTML = '<span>Retiro (Santa Ana, Uruca)</span><span>Gratis</span>';
+  } else if (fee) {
+    drow.style.display = 'flex';
+    drow.innerHTML = `<span>Envío ${canton}</span><span>₡${fee.toLocaleString('es-CR')}</span>`;
+  } else if (zoneStatus === 'other') {
+    drow.style.display = 'flex';
+    drow.innerHTML = '<span>Envío</span><span>Por confirmar</span>';
+  } else {
+    drow.style.display = 'none';
+  }
+  total += fee;
+  document.getElementById('f-total').textContent = '₡' + total.toLocaleString('es-CR') + (zoneStatus==='other' ? ' + envío' : '');
 }
 
 function onProv() {
@@ -601,23 +719,16 @@ function onProv() {
 function onCanton() {
   const canton = document.getElementById('f-canton').value;
   const notice = document.getElementById('f-notice');
-  const drow = document.getElementById('f-delivery-row');
-  drow.style.display = 'none';
-  if(!canton){notice.style.display='none';return;}
-  if(IN_ZONE.includes(canton)) {
+  if(!canton){notice.style.display='none'; zoneStatus='unknown'; updateSummary(); return;}
+  const fee = DELIVERY_FEES[canton];
+  if (fee) {
     zoneStatus='in';
     notice.className='delivery-notice in-zone';
-    notice.innerHTML='✓ Hacemos entregas en '+canton+'. Entrega incluida sin costo adicional.';
-  } else if(NEAR_ZONE.includes(canton)) {
-    zoneStatus='uber';
-    notice.className='delivery-notice out-zone';
-    notice.innerHTML='<strong>Nota:</strong> '+canton+' está fuera de nuestra zona de entrega directa (Santa Ana y Escazú). Se coordinará un Uber para la entrega — costo adicional estimado entre <strong>₡2.000 y ₡6.000</strong> según la ubicación exacta. Confirmamos el monto con vos antes de procesar el pedido.';
-    drow.style.display='flex';
-    drow.innerHTML='<span>Entrega adicional (Uber — por confirmar)</span><span>₡2.000–₡6.000</span>';
+    notice.innerHTML='✓ Envío por courier a '+canton+': <strong>₡'+fee.toLocaleString('es-CR')+'</strong>. Ya está sumado a tu total, lo pagás junto con el pedido.';
   } else {
-    zoneStatus='far';
-    notice.className='delivery-notice far-zone';
-    notice.innerHTML='<strong>Nota:</strong> Por el momento no contamos con entrega a '+canton+'. Contactanos por WhatsApp para coordinar y confirmar disponibilidad.';
+    zoneStatus='other';
+    notice.className='delivery-notice out-zone';
+    notice.innerHTML='<strong>Nota:</strong> el envío a '+canton+' tiene un costo adicional según la ubicación exacta. Te lo confirmamos por WhatsApp después de recibir tu pedido.';
   }
   notice.style.display='block'; updateSummary();
 }
@@ -632,7 +743,7 @@ function submitOrder() {
   const dir = deliveryMode==='pickup' ? 'Cliente retira en punto acordado' : document.getElementById('f-dir').value.trim();
   const payment=document.getElementById('f-payment').value;
   const notes=document.getElementById('f-notes').value.trim();
-  const selectedProducts = Object.values(selections).filter(p=>p.qty>0);
+  const selectedProducts = Object.values(selections).filter(p=>p.qty>0).map(p=>({...p}));
   const addressValid = deliveryMode==='pickup' || (prov && canton && dir);
   if(!name||!phone||!date||!time||!addressValid||!payment||!selectedProducts.length){
     alert('Por favor completá todos los campos y seleccioná al menos un producto.');return;
@@ -650,10 +761,50 @@ function submitOrder() {
   }
   const fmt = d => d.toLocaleDateString('es-CR',{day:'2-digit',month:'2-digit',year:'numeric'});
 
+  // Delivery line goes into products so every total (email, admin) includes it
+  const productsOnly = selectedProducts.slice();
+  const fee = currentFee();
+  let feeNote = '';
+  if (deliveryMode === 'pickup') {
+    selectedProducts.push({ name:'Retiro (Santa Ana, Uruca)', price:0, qty:1, fee:true });
+  } else if (fee) {
+    selectedProducts.push({ name:'Envío ' + canton, price:fee, qty:1, fee:true });
+  } else {
+    selectedProducts.push({ name:'Envío ' + canton + ' (por confirmar)', price:0, qty:1, fee:true });
+    feeNote = 'El costo de envío a ' + canton + ' te lo confirmamos por WhatsApp.';
+  }
+
+  const btn = document.querySelector('.submit-btn[onclick="submitOrder()"]');
+  if (btn) { btn.disabled = true; btn.style.opacity = 0.5; }
+  const unlock = () => { if (btn) { btn.disabled = false; btn.style.opacity = ''; } };
+
+  // Reserve limited-stock items (e.g. Caja de Temporada) before saving the order
+  const limited = productsOnly.filter(p => p.stockKey);
+  const reserve = (i, done) => {
+    if (i >= limited.length) return done(true);
+    const p = limited[i];
+    db.ref('stock/' + p.stockKey).transaction(cur => {
+      if (typeof cur !== 'number' || cur < p.qty) return;   // abort: not set or not enough left
+      return cur - p.qty;
+    }, (err, committed, snap) => {
+      if (err || !committed) {
+        const left = snap && typeof snap.val() === 'number' ? snap.val() : 0;
+        alert(left > 0
+          ? 'Solo quedan ' + left + ' unidad' + (left===1?'':'es') + ' de ' + p.name + '. Ajustá la cantidad e intentá de nuevo.'
+          : 'Lo sentimos, ' + p.name + ' se agotó.');
+        return done(false);
+      }
+      reserve(i + 1, done);
+    });
+  };
+
+  reserve(0, ok => {
+  if (!ok) { unlock(); return; }
+
   // Get current counter from Firebase then save order
   const counterRef = db.ref('meta/orderCounter');
   counterRef.transaction(current => (current || 41) + 1, (error, committed, snapshot) => {
-    if (error || !committed) { alert('Error al enviar el pedido. Intentá de nuevo.'); return; }
+    if (error || !committed) { unlock(); alert('Error al enviar el pedido. Intentá de nuevo.'); return; }
     const newCounter = snapshot.val();
     const newOrder = {
       id: '#0' + String(newCounter).padStart(3,'0'),
@@ -662,6 +813,7 @@ function submitOrder() {
       payment, paid: false, status: 'pendiente',
       products: selectedProducts, notes,
       log: [], isNew: true,
+      deliveryMode, deliveryFee: fee,
       createdAt: new Date().toISOString()
     };
 
@@ -675,7 +827,7 @@ function submitOrder() {
     });
 
     db.ref('orders/' + newOrder.id.replace('#','')).set(newOrder, saveErr => {
-      if (saveErr) { alert('Error al guardar el pedido. Intentá de nuevo.'); return; }
+      if (saveErr) { unlock(); alert('Error al guardar el pedido. Intentá de nuevo o escribinos por WhatsApp.'); return; }
 
       // Send email notification via EmailJS
       const productLines = selectedProducts.map(p => p.name + ' x' + p.qty + ' — ₡' + (p.qty*p.price).toLocaleString('es-CR')).join('\n');
@@ -694,9 +846,13 @@ function submitOrder() {
         to_email:     'amantecr25@gmail.com'
       }).catch(err => console.warn('EmailJS error:', err));
 
+      document.getElementById('s-total').textContent = 'Total: ₡' + orderTotal.toLocaleString('es-CR') + (feeNote ? ' + envío' : '');
+      document.getElementById('s-total-note').textContent = feeNote;
+      unlock();
       document.getElementById('order-form').style.display='none';
       document.getElementById('f-success').style.display='block';
     });
+  });
   });
 }
 
@@ -710,6 +866,7 @@ function resetForm() {
   const c=document.getElementById('f-canton');
   c.innerHTML='<option value="">Primero seleccioná una provincia</option>'; c.disabled=true;
   document.getElementById('f-notice').style.display='none';
+  document.getElementById('f-pickup-notice').style.display='none';
   document.getElementById('f-delivery-row').style.display='none';
   document.getElementById('f-success').style.display='none';
   document.getElementById('order-form').style.display='block';
@@ -747,6 +904,14 @@ document.addEventListener('keydown', e => { if(e.key==='Escape') closeLightbox()
 const db = firebase.database();
 db.ref('stock').on('value', snapshot => {
   const stockData = snapshot.val() || {};
+  liveStock = stockData; stockLoaded = true;
+  // Drop any cart quantity above what's left
+  CATALOG.flatMap(c=>c.items).filter(i=>i.stockKey).forEach(i => {
+    const k = selKey(i.id, null), n = stockFor(i);
+    if (selections[k] && selections[k].qty > n) {
+      if (n <= 0) delete selections[k]; else selections[k].qty = n;
+    }
+  });
   // Update CATALOG merch sizes with live stock
   CATALOG.forEach(cat => {
     cat.items.forEach(item => {
