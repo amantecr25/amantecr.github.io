@@ -278,11 +278,11 @@
       <div class="row2">
         <div class="field">
           <label class="label">Fecha</label>
-          <input class="input" type="date" id="f-date">
+          <input class="input" type="date" id="f-date" onchange="checkFocacciaDate()">
         </div>
         <div class="field">
           <label class="label">Horario preferido</label>
-          <select class="select" id="f-time">
+          <select class="select" id="f-time" onchange="checkFocacciaDate()">
             <option value="">Seleccioná un horario</option>
             <option>Mañana (8am – 12pm)</option>
             <option>Tarde (12pm – 5pm)</option>
@@ -290,6 +290,7 @@
           </select>
         </div>
       </div>
+      <div class="delivery-notice out-zone" id="f-focaccia-notice" style="margin:-4px 0 16px;"></div>
 
       <div id="address-fields">
         <div class="field">
@@ -397,6 +398,7 @@ const CATALOG = [
   },
   {
     category: 'Focaccias',
+    note: 'Horneamos focaccias los jueves: entregas jueves desde las 2pm, viernes o sábado. ¿Otro día? Escribinos por WhatsApp.',
     items: [
       { id:'f1', name:'Clásica', desc:'', price:3000, image:'https://raw.githubusercontent.com/amantecr25/amantecr.github.io/93c9734bbaffdc7f9e65954e0e7f0d868402e988/SQ_Clasica.jpg' },
       { id:'f2', name:'Aceitunas, Cebolla y Tomate', desc:'', price:3500, image:'https://raw.githubusercontent.com/amantecr25/amantecr.github.io/93c9734bbaffdc7f9e65954e0e7f0d868402e988/SQ_Aceitunas.jpg' },
@@ -674,7 +676,56 @@ function chgSize(id, size, stock, delta) {
   updateSummary();
 }
 
+// Focaccias are baked Thursdays: deliver Thu afternoon/evening, Fri or Sat only
+function focacciaIds() { return new Set((CATALOG.find(c => c.category === 'Focaccias') || {items:[]}).items.map(i => i.id)); }
+const MORNING_SLOT = 'Mañana (8am – 12pm)';
+function cartHasFocaccia() {
+  return Object.entries(selections).some(([k, s]) => s.qty > 0 && focacciaIds().has(k.split('__')[0]));
+}
+function cartHasOtherItems() {
+  return Object.entries(selections).some(([k, s]) => s.qty > 0 && !focacciaIds().has(k.split('__')[0]));
+}
+function focacciaDateProblem() {
+  if (!cartHasFocaccia()) return '';
+  const date = document.getElementById('f-date').value;
+  if (!date) return '';
+  const [y, m, d] = date.split('-').map(Number);
+  const dow = new Date(y, m - 1, d).getDay();   // 4 Thu, 5 Fri, 6 Sat
+  if (dow !== 4 && dow !== 5 && dow !== 6) return 'day';
+  if (dow === 4 && document.getElementById('f-time').value === MORNING_SLOT) return 'thu-morning';
+  return '';
+}
+function focacciaWaLink() {
+  return 'https://wa.me/50687042226?text=' + encodeURIComponent('¡Hola! Quisiera coordinar un pedido de focaccia para otro día.');
+}
+function checkFocacciaDate() {
+  const has = cartHasFocaccia();
+  const date = document.getElementById('f-date').value;
+  const isThu = date && (() => { const [y,m,d] = date.split('-').map(Number); return new Date(y, m-1, d).getDay() === 4; })();
+  // Hide the morning slot on Thursdays when there's focaccia in the cart
+  const timeSel = document.getElementById('f-time');
+  const thuFoc = !!(has && isThu);
+  [...timeSel.options].forEach(o => {
+    if (o.text === MORNING_SLOT) o.hidden = o.disabled = thuFoc;
+    if (o.text.startsWith('Tarde')) o.text = thuFoc ? 'Tarde (2pm – 5pm)' : 'Tarde (12pm – 5pm)';
+  });
+  if (has && isThu && timeSel.value === MORNING_SLOT) timeSel.value = '';
+
+  const notice = document.getElementById('f-focaccia-notice');
+  const problem = focacciaDateProblem();
+  if (problem === 'day') {
+    notice.innerHTML = 'Horneamos las focaccias los jueves, así que tu pedido se entrega <strong>jueves desde las 2pm, viernes o sábado</strong>' + (cartHasOtherItems() ? ', todo junto en un solo envío. Si querés el resto antes, hacé un pedido aparte sin focaccia' : '') + '. ¿Necesitás otro día? <a href="' + focacciaWaLink() + '" target="_blank" style="color:inherit;font-weight:700;">Escribinos por WhatsApp</a>.';
+    notice.style.display = 'block';
+  } else if (has && isThu) {
+    notice.innerHTML = 'Los jueves entregamos focaccias desde las 2pm.';
+    notice.style.display = 'block';
+  } else {
+    notice.style.display = 'none';
+  }
+}
+
 function updateSummary() {
+  if (typeof checkFocacciaDate === 'function' && document.getElementById('f-focaccia-notice')) checkFocacciaDate();
   let lines = '', total = 0;
   Object.values(selections).forEach(s => {
     if (s.qty > 0) {
@@ -757,6 +808,12 @@ function submitOrder() {
   const minAllowed = new Date(crNow.getFullYear(), crNow.getMonth(), crNow.getDate() + 1);
   if (selectedDate < minAllowed) {
     alert('Necesitamos al menos 24 horas de anticipación para preparar tu pedido. Por favor seleccioná una fecha a partir de mañana.');
+    return;
+  }
+  if (focacciaDateProblem()) {
+    checkFocacciaDate();
+    alert('Los pedidos con focaccia se entregan jueves desde las 2pm, viernes o sábado. Cambiá la fecha o escribinos por WhatsApp para coordinar otro día.');
+    document.getElementById('f-focaccia-notice').scrollIntoView({behavior:'smooth', block:'center'});
     return;
   }
   const fmt = d => d.toLocaleDateString('es-CR',{day:'2-digit',month:'2-digit',year:'numeric'});
